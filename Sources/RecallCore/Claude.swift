@@ -25,6 +25,13 @@ public struct ClaudeCodeProvider: AIProvider {
         return candidates.map(\.expandingTilde).first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
+    /// The arguments that add Recall to Claude Code. The app also shows them for copying.
+    public static var registration: [String] { ["mcp", "add", "--scope", "user", "recall", "--", bundledMCPServer.path] }
+
+    public static func register(_ claude: String, settings: AppSettings) async throws -> String {
+        try await SystemExecutor.capture(Invocation(executable: claude, arguments: registration, workingDirectory: NSHomeDirectory(), environment: SystemExecutor.baseEnvironment(settings)), timeout: 60).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// `--restricted` ignores user and project settings and confines file tools to the named folders. Nobody can answer a prompt here, so anything not allowed up front is refused.
     public func invocation(for action: AIAction, settings: AppSettings, environment: [String: String]) throws -> Invocation {
         try action.validateLocations()
@@ -104,7 +111,8 @@ extension SystemExecutor {
         let timer = Task { try await Task.sleep(for: .seconds(timeout)); process.stop(.timedOut) }
         defer { timer.cancel() }
         let code = try await withTaskCancellationHandler { try await launch(invocation, process, stdout, stderr, { _ in }) } onCancel: { process.stop(.cancelled) }
-        guard code == 0, process.reason == nil else { throw RecallError.conflict("Claude Code did not answer. \(stderr.text(redacting: []).prefix(200))") }
+        guard process.reason == nil else { throw RecallError.conflict("Claude Code did not answer in time.") }
+        guard code == 0 else { throw RecallError.conflict("Claude Code reported a problem (exit code \(code)). \(stderr.text(redacting: []).prefix(200))") }
         return stdout.text(redacting: [])
     }
 }

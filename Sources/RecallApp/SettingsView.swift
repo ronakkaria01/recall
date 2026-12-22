@@ -115,8 +115,7 @@ private struct ClaudeSettings: View {
     @State private var result: String?
     @State private var busy = false
 
-    private var arguments: [String] { ["mcp", "add", "--scope", "user", "recall", "--", ClaudeCodeProvider.bundledMCPServer.path] }
-    private var command: String { (["claude"] + arguments).map { $0.contains(/[^A-Za-z0-9_\/.-]/) ? "'\($0.replacingOccurrences(of: "'", with: "'\\''"))'" : $0 }.joined(separator: " ") }
+    private var command: String { (["claude"] + ClaudeCodeProvider.registration).map { $0.contains(/[^A-Za-z0-9_\/.-]/) ? "'\($0.replacingOccurrences(of: "'", with: "'\\''"))'" : $0 }.joined(separator: " ") }
 
     var body: some View {
         let claude = ClaudeCodeProvider.locate(model.settings)
@@ -149,25 +148,8 @@ private struct ClaudeSettings: View {
 
     private func register(_ claude: String) {
         busy = true
-        let arguments = arguments, path = model.settings.commandPath.split(separator: ":").map { String($0).expandingTilde }.joined(separator: ":")
         Task {
-            do {
-                let (status, output) = try await Task.detached {
-                    let process = Process(), pipe = Pipe()
-                    process.executableURL = URL(fileURLWithPath: claude)
-                    process.arguments = arguments
-                    process.environment = ProcessInfo.processInfo.environment.merging(["PATH": path]) { $1 }
-                    process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
-                    process.standardOutput = pipe
-                    process.standardError = pipe
-                    process.standardInput = FileHandle.nullDevice
-                    try process.run()
-                    let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                    process.waitUntilExit()
-                    return (process.terminationStatus, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
-                }.value
-                result = status == 0 ? "Registered. Start a new Claude Code session to use it.\n\(output)" : "Claude Code reported a problem (exit code \(status)).\n\(output)"
-            } catch { result = error.localizedDescription }
+            do { result = "Registered. Start a new Claude Code session to use it.\n\(try await ClaudeCodeProvider.register(claude, settings: model.settings))" } catch { result = error.localizedDescription }
             busy = false
         }
     }

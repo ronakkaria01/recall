@@ -157,6 +157,13 @@ import Testing
         #expect(broken.status == .failed && broken.error?.contains("please log in") == true)
     }
 
+    @Test func registeringReportsWhatClaudeSaid() async throws {
+        let added = try await ClaudeCodeProvider.register(try script("#!/bin/sh\necho \"$@\""), settings: AppSettings())
+        #expect(added.hasPrefix("mcp add --scope user recall -- /"))
+        let taken = try script("#!/bin/sh\necho 'recall already exists' >&2\nexit 1")
+        await #expect { try await ClaudeCodeProvider.register(taken, settings: AppSettings()) } throws: { $0.localizedDescription.contains("recall already exists") }
+    }
+
     @Test func aFailedClaudeTaskIsKept() async throws {
         let h = try Harness(executor: MockExecutor([Outcome(status: .failed, error: "Claude Code was not found.")]))
         let task = try h.add("Investigate", .ai(AIAction(prompt: "x", workingDirectory: "/tmp")))
