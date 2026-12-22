@@ -91,6 +91,15 @@ import Testing
         #expect(outcome.output.stdout.utf8.count < 17_000 && outcome.output.stdout.hasSuffix("THE-END\n") && outcome.output.stdout.hasPrefix("[Earlier output"))
     }
 
+    @Test func aLiveRunSavesOnlyTheEndAndAFinishedOneSavesEverything() async {
+        let (saves, save) = AsyncStream.makeStream(of: ExecutionOutput.self)
+        let outcome = await SystemExecutor().run(job(.command(CommandAction(shellCommand: "/usr/bin/seq 1 50000; echo THE-END; /bin/sleep 3"))), onStart: { _ in }, onOutput: { save.yield($0) })
+        save.finish()
+        let live = await saves.reduce(into: [String]()) { $0.append($1.stdout) }
+        #expect(live.count == 1 && live.allSatisfy { $0.utf8.count < 66_000 && $0.hasPrefix("[Only the latest") && $0.hasSuffix("THE-END\n") })
+        #expect(outcome.output.stdout.hasPrefix("1\n2\n") && outcome.output.stdout.utf8.count > 280_000)
+    }
+
     @Test func secretsAreRemovedFromOutput() {
         let buffer = OutputBuffer(limit: 1000)
         buffer.append(Data("token=hunter".utf8))

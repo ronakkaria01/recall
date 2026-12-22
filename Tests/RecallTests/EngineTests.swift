@@ -506,6 +506,9 @@ extension Harness {
             let buffer = OutputBuffer(limit: 100)
             buffer.append(Data(("supersecretvalue" + String(repeating: "x", count: 185 + padding)).utf8))
             #expect(!buffer.text(redacting: ["supersecretvalue"]).contains("value"))
+            let live = OutputBuffer(limit: 1000)
+            live.append(Data(("supersecretvalue" + String(repeating: "x", count: 185 + padding)).utf8))
+            #expect(!live.text(redacting: ["supersecretvalue"], last: 100).contains("value"))
         }
     }
 

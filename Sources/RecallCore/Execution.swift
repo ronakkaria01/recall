@@ -91,14 +91,17 @@ final class OutputBuffer: @unchecked Sendable {
         }
     }
 
-    func text(redacting secrets: [String]) -> String {
-        let (bytes, trimmed) = lock.withLock { (data, dropped) }
+    /// `last` returns only that much of the end, to follow a live run without copying the whole log each time.
+    func text(redacting secrets: [String], last: Int? = nil) -> String {
+        let limit = min(last ?? self.limit, self.limit)
+        var (bytes, trimmed) = lock.withLock { (data, dropped) }
+        if bytes.count > limit * 2 { (bytes, trimmed) = (bytes.suffix(limit * 2), true) }
         var text = secrets.reduce(String(decoding: bytes, as: UTF8.self)) { $0.replacingOccurrences(of: $1, with: "••••••") }
         // Trimming may have cut a secret in half, leaving a tail that no longer matches, so drop as much as the longest one could leave.
         if trimmed { text = String(text.dropFirst(secrets.map(\.count).max() ?? 0)) }
         let tooLong = text.utf8.count > limit
         if tooLong { text = String(decoding: text.utf8.suffix(limit), as: UTF8.self) }
-        return trimmed || tooLong ? "[Earlier output was removed to stay within the size limit]\n" + text : text
+        return trimmed || tooLong ? "[\(last == nil ? "Earlier output was removed to stay within the size limit" : "Only the latest output is saved while a run is in progress")]\n" + text : text
     }
 }
 
@@ -158,7 +161,7 @@ public struct SystemExecutor: Executor {
         let limit = job.settings.maxOutputKilobytes * 1024
         let stdout = OutputBuffer(limit: limit), stderr = OutputBuffer(limit: limit)
         let process = RunningProcess()
-        let capture = { @Sendable in ExecutionOutput(stdout: stdout.text(redacting: redact), stderr: stderr.text(redacting: redact)) }
+        let capture = { @Sendable (last: Int?) in ExecutionOutput(stdout: stdout.text(redacting: redact, last: last), stderr: stderr.text(redacting: redact, last: last)) }
 
         let timer = Task {
             try await Task.sleep(for: .seconds(job.task.options.timeoutSeconds))
@@ -168,7 +171,8 @@ public struct SystemExecutor: Executor {
             var last = ExecutionOutput()
             while true {
                 try await Task.sleep(for: .seconds(2))
-                let current = capture()
+                // Every save rewrites the row, so a chatty command must not write its whole log each time. The full log is saved once at the end.
+                let current = capture(65_536)
                 if current != last { onOutput(current); last = current }
             }
         }
@@ -179,7 +183,7 @@ public struct SystemExecutor: Executor {
             code = try await withTaskCancellationHandler { try await Self.launch(invocation, process, stdout, stderr, onStart) } onCancel: { process.stop(.cancelled) }
             if code != 0 || process.reason != nil { break }
         }
-        let output = capture()
+        let output = capture(nil)
         if let reason = process.reason { return Outcome(status: reason, exitCode: Int(code), error: reason == .timedOut ? "Stopped after \(job.task.options.timeoutSeconds) seconds." : "Stopped by you.", output: output) }
         if case .ai(let action) = job.task.action { return try finishAI(action, ai.outcome(exitCode: code, output: output)) }
         return Outcome(status: code == 0 ? .succeeded : .failed, exitCode: Int(code), error: code == 0 ? nil : "Exited with code \(code).", output: output)
