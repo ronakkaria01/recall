@@ -27,11 +27,17 @@ struct TaskList: View {
         let groups = model.groups(for: item)
         List(selection: $model.selection) {
             ForEach(groups, id: \.section) { group in
-                Section(item == .completed ? "Completed" : group.section.rawValue) { ForEach(group.tasks) { TaskRow(task: $0) } }
+                Section(item == .completed ? "Completed" : group.section.rawValue) {
+                    ForEach(group.tasks) { TaskRow(task: $0) }
+                }
             }
         }
-        .contextMenu(forSelectionType: String.self) { ids in if let task = model.task(ids.first) { TaskActions(model: model, task: task) } } primaryAction: { ids in
-            if let task = model.task(ids.first) { model.present(.editor(EditorRequest(task: task, isNew: false))) }
+        .contextMenu(forSelectionType: String.self) { ids in
+            if let task = model.task(ids.first) { TaskActions(model: model, task: task) }
+        } primaryAction: { ids in
+            if let task = model.task(ids.first) {
+                model.present(.editor(EditorRequest(task: task, isNew: false)))
+            }
         }
         .onDeleteCommand { if let task = model.task(model.selection) { model.delete(task) } }
         .overlay { if groups.isEmpty, model.loaded { empty } }
@@ -66,12 +72,15 @@ struct TaskRow: View {
     var body: some View {
         let section = model.section(of: task)
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: task.type.symbol).foregroundStyle(.secondary).frame(width: 18).accessibilityLabel(task.type.label)
+            Image(systemName: task.type.symbol).foregroundStyle(.secondary).frame(width: 18)
+                .accessibilityLabel(task.type.label)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(task.title).lineLimit(1).strikethrough(task.status == .completed, color: .secondary)
+                    Text(task.title).lineLimit(1).strikethrough(
+                        task.status == .completed, color: .secondary)
                     Spacer(minLength: 4)
-                    Text(status(section).text).font(.caption).rowColour(status(section).colour).fixedSize()
+                    Text(status(section).text).font(.caption).rowColour(status(section).colour)
+                        .fixedSize()
                     markers
                 }
                 Text(details).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -82,23 +91,37 @@ struct TaskRow: View {
     }
 
     /// Timing first, because it is the reason to look at the list at all.
-    private var details: String { [model.timing(task), model.recurrence(task), task.category].compactMap { $0 }.joined(separator: " · ") }
+    private var details: String {
+        [model.timing(task), model.recurrence(task), task.category].compactMap { $0 }.joined(
+            separator: " · ")
+    }
 
     private func status(_ section: TaskSection) -> (text: String, colour: Color) {
         switch section {
         case .needsYou: (task.needsApproval ? "Needs approval" : "Run it?", .orange)
         case .overdue: ("Overdue", .red)
         case .running: ("Running", .accentColor)
-        case .failed: (task.lastStatus?.label ?? "Not scheduled", task.lastStatus?.colour ?? .secondary)
-        case .today, .upcoming, .paused, .completed: task.lastStatus?.isFailure == true ? ("Last run failed", .red) : ("", .secondary)
+        case .failed:
+            (task.lastStatus?.label ?? "Not scheduled", task.lastStatus?.colour ?? .secondary)
+        case .today, .upcoming, .paused, .completed:
+            task.lastStatus?.isFailure == true ? ("Last run failed", .red) : ("", .secondary)
         }
     }
 
     private var markers: some View {
         HStack(spacing: 5) {
-            if !task.options.notify { Image(systemName: "bell.slash").help("Notifications are off").accessibilityLabel("Notifications are off") }
+            if !task.options.notify {
+                Image(systemName: "bell.slash").help("Notifications are off").accessibilityLabel(
+                    "Notifications are off")
+            }
             if task.type != .reminder {
-                if task.options.confirmEachRun { Image(systemName: "hand.raised").help("Asks before each run").accessibilityLabel("Asks before each run") } else { Image(systemName: "bolt").help("Runs automatically").accessibilityLabel("Runs automatically") }
+                if task.options.confirmEachRun {
+                    Image(systemName: "hand.raised").help("Asks before each run")
+                        .accessibilityLabel("Asks before each run")
+                } else {
+                    Image(systemName: "bolt").help("Runs automatically").accessibilityLabel(
+                        "Runs automatically")
+                }
             }
         }
         .font(.caption2).foregroundStyle(.secondary)

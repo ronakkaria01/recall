@@ -13,7 +13,9 @@ struct MenuBarLabel: View {
             Image(systemName: state == .running || model.status == nil ? "bell" : state.symbol)
             if waiting > 0 { Text("\(waiting)") }
         }
-        .accessibilityLabel("Recall, \(waiting) waiting for you, scheduler \(state.label.lowercased())")
+        .accessibilityLabel(
+            "Recall, \(waiting) waiting for you, scheduler \(state.label.lowercased())"
+        )
         // The label exists for as long as the app does, which makes it the one place that can always open the window.
         .onAppear {
             model.openMainWindow = {
@@ -28,7 +30,9 @@ struct MenuBarLabel: View {
 enum SchedulerState {
     case running, paused, stopped
 
-    init(_ status: SchedulerStatus?) { self = status?.running != true ? .stopped : status?.paused == true ? .paused : .running }
+    init(_ status: SchedulerStatus?) {
+        self = status?.running != true ? .stopped : status?.paused == true ? .paused : .running
+    }
 
     var label: String {
         switch self {
@@ -59,20 +63,32 @@ struct PauseSchedulerButton: View {
     let model: AppModel
 
     var body: some View {
-        let paused = model.settings.schedulerPaused, title = paused ? "Resume scheduler" : "Pause scheduler"
-        Button(title, systemImage: paused ? "play.fill" : "pause.fill") { model.setSchedulerPaused(!paused) }.help(title)
+        let paused = model.settings.schedulerPaused
+        let title = paused ? "Resume scheduler" : "Pause scheduler"
+        Button(title, systemImage: paused ? "play.fill" : "pause.fill") {
+            model.setSchedulerPaused(!paused)
+        }.help(title)
     }
 }
 
 /// Shown wherever the user would otherwise wait for a banner that never comes.
 struct NotificationsOffNotice: View {
-    static func openSettings() { if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(RunnerAgent.label)") { NSWorkspace.shared.open(url) } }
+    static func openSettings() {
+        if let url = URL(
+            string:
+                "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(RunnerAgent.label)"
+        ) {
+            NSWorkspace.shared.open(url)
+        }
+    }
 
     var body: some View {
         HStack(spacing: 6) {
-            Label("Notifications are off", systemImage: "bell.slash.fill").foregroundStyle(.orange).lineLimit(1)
+            Label("Notifications are off", systemImage: "bell.slash.fill").foregroundStyle(.orange)
+                .lineLimit(1)
             Spacer(minLength: 4)
-            Button("Turn on…", action: Self.openSettings).controlSize(.small).help("Opens System Settings. Turn on Allow notifications for Recall.")
+            Button("Turn on…", action: Self.openSettings).controlSize(.small).help(
+                "Opens System Settings. Turn on Allow notifications for Recall.")
         }
         .font(.callout)
     }
@@ -86,8 +102,11 @@ struct MenuBarPanel: View {
 
     /// Overdue first, then what needs an answer, then what is happening and what comes next.
     private var feed: [(section: TaskSection, tasks: [RecallTask])] {
-        let groups = Dictionary(uniqueKeysWithValues: model.groups(for: .activity).map { ($0.section, $0.tasks) })
-        return [.overdue, .needsYou, .running, .today, .upcoming].compactMap { section in groups[section].map { (section, section == .upcoming ? Array($0.prefix(4)) : $0) } }
+        let groups = Dictionary(
+            uniqueKeysWithValues: model.groups(for: .activity).map { ($0.section, $0.tasks) })
+        return [.overdue, .needsYou, .running, .today, .upcoming].compactMap { section in
+            groups[section].map { (section, section == .upcoming ? Array($0.prefix(4)) : $0) }
+        }
     }
 
     var body: some View {
@@ -95,12 +114,16 @@ struct MenuBarPanel: View {
         VStack(spacing: 0) {
             header.padding(.horizontal, 14).padding(.vertical, 10)
             QuickCapture().padding(.horizontal, 14).padding(.bottom, 10)
-            if model.notificationsBlocked { NotificationsOffNotice().padding(.horizontal, 14).padding(.bottom, 10) }
+            if model.notificationsBlocked {
+                NotificationsOffNotice().padding(.horizontal, 14).padding(.bottom, 10)
+            }
             Divider()
             if let problem = model.problem {
-                Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.red).padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                    .padding(14).frame(maxWidth: .infinity, alignment: .leading)
             } else if feed.isEmpty {
-                Text("Nothing waiting").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 28)
+                Text("Nothing waiting").foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                    .padding(.vertical, 28)
             } else {
                 list(feed)
             }
@@ -114,8 +137,14 @@ struct MenuBarPanel: View {
         let state = SchedulerState(model.status)
         return HStack {
             VStack(alignment: .leading, spacing: 1) {
-                Text("\(model.status?.overdue ?? 0) overdue, \(model.status?.dueToday ?? 0) due today").font(.headline)
-                if state != .running, model.status != nil { Label("Scheduler \(state.label.lowercased())", systemImage: state.symbol).font(.caption).foregroundStyle(state.colour) }
+                Text(
+                    "\(model.status?.overdue ?? 0) overdue, \(model.status?.dueToday ?? 0) due today"
+                ).font(.headline)
+                if state != .running, model.status != nil {
+                    Label("Scheduler \(state.label.lowercased())", systemImage: state.symbol).font(
+                        .caption
+                    ).foregroundStyle(state.colour)
+                }
             }
             Spacer()
             PauseSchedulerButton(model: model).labelStyle(.iconOnly).buttonStyle(.borderless)
@@ -132,10 +161,29 @@ struct MenuBarPanel: View {
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
         .focused($listFocused)
-        .contextMenu(forSelectionType: String.self) { ids in if let task = model.task(ids.first) { TaskActions(model: model, task: task) } } primaryAction: { ids in if let id = ids.first { model.reveal(id) } }
-        .onKeyPress(.return) { selection.map { model.reveal($0); return .handled } ?? .ignored }
-        .onKeyPress("d") { model.task(selection).map { model.complete($0); return .handled } ?? .ignored }
-        .onKeyPress("s") { model.task(selection).map { model.snoozeByDefault($0); return .handled } ?? .ignored }
+        .contextMenu(forSelectionType: String.self) { ids in
+            if let task = model.task(ids.first) { TaskActions(model: model, task: task) }
+        } primaryAction: { ids in
+            if let id = ids.first { model.reveal(id) }
+        }
+        .onKeyPress(.return) {
+            selection.map {
+                model.reveal($0)
+                return .handled
+            } ?? .ignored
+        }
+        .onKeyPress("d") {
+            model.task(selection).map {
+                model.complete($0)
+                return .handled
+            } ?? .ignored
+        }
+        .onKeyPress("s") {
+            model.task(selection).map {
+                model.snoozeByDefault($0)
+                return .handled
+            } ?? .ignored
+        }
         .frame(height: min(CGFloat(rows) * 42 + CGFloat(feed.count) * 28 + 10, 420))
     }
 
@@ -143,8 +191,13 @@ struct MenuBarPanel: View {
         HStack(spacing: 2) {
             Button("Open Recall") { model.openMainWindow() }.keyboardShortcut("o")
             Spacer()
-            Button("Settings…") { NSApp.setActivationPolicy(.regular); openSettings(); NSApp.activate() }.keyboardShortcut(",")
-            Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q").help("Closes this app. The scheduler keeps running in the background.")
+            Button("Settings…") {
+                NSApp.setActivationPolicy(.regular)
+                openSettings()
+                NSApp.activate()
+            }.keyboardShortcut(",")
+            Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q").help(
+                "Closes this app. The scheduler keeps running in the background.")
         }
         .buttonStyle(.accessoryBar)
     }
@@ -156,10 +209,13 @@ private struct PanelRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: task.type.symbol).foregroundStyle(.secondary).frame(width: 18).accessibilityLabel(task.type.label)
+            Image(systemName: task.type.symbol).foregroundStyle(.secondary).frame(width: 18)
+                .accessibilityLabel(task.type.label)
             VStack(alignment: .leading, spacing: 1) {
                 Text(task.title).lineLimit(1)
-                Text(model.timing(task)).font(.caption).rowColour(task.isOverdue(at: model.now) ? .red : .secondary).lineLimit(1)
+                Text(model.timing(task)).font(.caption).rowColour(
+                    task.isOverdue(at: model.now) ? .red : .secondary
+                ).lineLimit(1)
             }
             Spacer(minLength: 4)
             if let run = model.active(task) {
@@ -171,10 +227,13 @@ private struct PanelRow: View {
                 Button("Skip") { model.skip(run) }
             } else {
                 Group {
-                    Button("Complete", systemImage: "checkmark.circle") { model.complete(task) }.help("Complete (D)")
-                    Menu("Snooze", systemImage: "clock") { SnoozeItems(model: model, task: task) }.menuIndicator(.hidden).fixedSize().help("Snooze (S for the default)")
+                    Button("Complete", systemImage: "checkmark.circle") { model.complete(task) }
+                        .help("Complete (D)")
+                    Menu("Snooze", systemImage: "clock") { SnoozeItems(model: model, task: task) }
+                        .menuIndicator(.hidden).fixedSize().help("Snooze (S for the default)")
                 }
-                .labelStyle(.iconOnly).buttonStyle(.borderless).menuStyle(.borderlessButton).controlSize(.regular).foregroundStyle(.secondary)
+                .labelStyle(.iconOnly).buttonStyle(.borderless).menuStyle(.borderlessButton)
+                .controlSize(.regular).foregroundStyle(.secondary)
             }
         }
         .controlSize(.small)

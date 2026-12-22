@@ -37,18 +37,27 @@ struct TaskDraft: Sendable {
         tags = task.tags.joined(separator: ", ")
         type = task.type
         // The whole home folder is too much to hand to Claude by default, so the user picks one.
-        ai = AIAction(prompt: "", workingDirectory: settings.defaultWorkingDirectory == "~" ? "" : settings.defaultWorkingDirectory)
+        ai = AIAction(
+            prompt: "",
+            workingDirectory: settings.defaultWorkingDirectory == "~"
+                ? "" : settings.defaultWorkingDirectory)
         schedule = task.schedule
         condition = task.condition
         options = task.options
-        variables = task.action.environment.map { Variable(name: $0.name, value: $0.value ?? "", secret: $0.secret) }
+        variables = task.action.environment.map {
+            Variable(name: $0.name, value: $0.value ?? "", secret: $0.secret)
+        }
         switch task.action {
         case .reminder: break
         case .command(let action):
             usesShell = action.shellCommand != nil
             shell = action.shell
             shellCommand = action.shellCommand ?? ""
-            if !action.steps.isEmpty { steps = action.steps.map { Step(program: $0.first ?? "", arguments: $0.dropFirst().map { Word(text: $0) }) } }
+            if !action.steps.isEmpty {
+                steps = action.steps.map {
+                    Step(program: $0.first ?? "", arguments: $0.dropFirst().map { Word(text: $0) })
+                }
+            }
             workingDirectory = action.workingDirectory ?? ""
         case .script(let action):
             scriptPath = action.path
@@ -67,20 +76,37 @@ struct TaskDraft: Sendable {
 
     /// Built only from what the form shows for the current type.
     var action: Action {
-        let environment = variables.map { EnvironmentVariable(name: $0.name, value: $0.secret ? nil : $0.value, secret: $0.secret) }
+        let environment = variables.map {
+            EnvironmentVariable(name: $0.name, value: $0.secret ? nil : $0.value, secret: $0.secret)
+        }
         let directory = workingDirectory.isEmpty ? nil : workingDirectory
         switch type {
         case .reminder: return .reminder
-        case .command: return .command(CommandAction(steps: usesShell ? [] : steps.map { [$0.program] + $0.arguments.map(\.text) }, shellCommand: usesShell ? shellCommand : nil, shell: shell, workingDirectory: directory, environment: environment))
-        case .script: return .script(ScriptAction(path: scriptPath, interpreter: interpreter, arguments: scriptArguments.map(\.text), workingDirectory: directory, environment: environment))
+        case .command:
+            return .command(
+                CommandAction(
+                    steps: usesShell ? [] : steps.map { [$0.program] + $0.arguments.map(\.text) },
+                    shellCommand: usesShell ? shellCommand : nil, shell: shell,
+                    workingDirectory: directory, environment: environment))
+        case .script:
+            return .script(
+                ScriptAction(
+                    path: scriptPath, interpreter: interpreter,
+                    arguments: scriptArguments.map(\.text), workingDirectory: directory,
+                    environment: environment))
         case .ai:
             var action = ai
             action.additionalDirectories = folders.map(\.text).filter { !$0.isEmpty }
-            action.allowedTools = action.access == .custom ? tools.map(\.text).filter { !$0.isEmpty } : []
+            action.allowedTools =
+                action.access == .custom ? tools.map(\.text).filter { !$0.isEmpty } : []
             return .ai(action)
         case .openApp: return .openApp(OpenAppAction(app: app))
         case .openURL: return .openURL(OpenURLAction(url: url))
-        case .file: return .file(FileAction(operation: file.operation, path: file.path, destination: file.operation.needsDestination ? file.destination : nil))
+        case .file:
+            return .file(
+                FileAction(
+                    operation: file.operation, path: file.path,
+                    destination: file.operation.needsDestination ? file.destination : nil))
         }
     }
 
@@ -88,7 +114,8 @@ struct TaskDraft: Sendable {
         task.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         task.notes = notes
         task.category = category.isEmpty ? nil : category
-        task.tags = tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        task.tags = tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
         task.action = action
         task.schedule = schedule.tidied(from: original.schedule)
         task.condition = condition
@@ -102,5 +129,8 @@ struct TaskDraft: Sendable {
         return task
     }
 
-    var newSecrets: [(name: String, value: String)] { type == .command || type == .script ? variables.filter { $0.secret && !$0.value.isEmpty }.map { ($0.name, $0.value) } : [] }
+    var newSecrets: [(name: String, value: String)] {
+        type == .command || type == .script
+            ? variables.filter { $0.secret && !$0.value.isEmpty }.map { ($0.name, $0.value) } : []
+    }
 }

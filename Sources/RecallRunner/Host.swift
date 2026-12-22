@@ -29,10 +29,14 @@ final class Host: NSObject, NSApplicationDelegate {
             return
         }
         store.signal.observe { [weak self] in MainActor.assumeIsolated { self?.tick() } }
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
             MainActor.assumeIsolated { self?.didWake() }
         }
-        NotificationCenter.default.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in
+        NotificationCenter.default.addObserver(
+            forName: .NSSystemClockDidChange, object: nil, queue: .main
+        ) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
         for number in [SIGTERM, SIGINT] {
@@ -43,7 +47,11 @@ final class Host: NSObject, NSApplicationDelegate {
             signals.append(source)
         }
         Task {
-            do { try await engine.start(sessionStart: LoginSession.startedAt) { [self] in Task { @MainActor in tick() } } } catch {
+            do {
+                try await engine.start(sessionStart: LoginSession.startedAt) { [self] in
+                    Task { @MainActor in tick() }
+                }
+            } catch {
                 // Without recovery, interrupted runs would block their tasks for the whole session, so let launchd start over.
                 log.fault("Recovery failed: \(error.localizedDescription, privacy: .public)")
                 exit(1)
@@ -57,7 +65,9 @@ final class Host: NSObject, NSApplicationDelegate {
 
     private func didWake() {
         Task {
-            do { try await engine.macDidWake() } catch { log.error("Wake tasks failed: \(error.localizedDescription, privacy: .public)") }
+            do { try await engine.macDidWake() } catch {
+                log.error("Wake tasks failed: \(error.localizedDescription, privacy: .public)")
+            }
             tick()
         }
     }
@@ -71,7 +81,10 @@ final class Host: NSObject, NSApplicationDelegate {
 
     /// Requests that arrive during a tick are folded into one more tick afterwards.
     private func tick() {
-        guard !ticking else { tickAgain = true; return }
+        guard !ticking else {
+            tickAgain = true
+            return
+        }
         ticking = true
         Task {
             var next: Date?
@@ -121,11 +134,14 @@ final class FileWatcher {
         self.onChange = onChange
         files = Dictionary(uniqueKeysWithValues: paths.map { ($0, Store.fingerprint($0)) })
         // A watched file may not exist yet, and neither may its folder, so watch the nearest parent that does.
-        let folders = Set(paths.map { path in
-            var folder = (path as NSString).deletingLastPathComponent
-            while folder.count > 1, !FileManager.default.fileExists(atPath: folder) { folder = (folder as NSString).deletingLastPathComponent }
-            return folder
-        }.filter { $0 != "/" })
+        let folders = Set(
+            paths.map { path in
+                var folder = (path as NSString).deletingLastPathComponent
+                while folder.count > 1, !FileManager.default.fileExists(atPath: folder) {
+                    folder = (folder as NSString).deletingLastPathComponent
+                }
+                return folder
+            }.filter { $0 != "/" })
         guard folders != self.folders else { return }
         self.folders = folders
         if let stream {
@@ -135,13 +151,18 @@ final class FileWatcher {
         }
         stream = nil
         guard !folders.isEmpty else { return }
-        var context = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)
+        var context = FSEventStreamContext(
+            version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil,
+            copyDescription: nil)
         let callback: FSEventStreamCallback = { _, info, _, _, _, _ in
             guard let info else { return }
             let watcher = Unmanaged<FileWatcher>.fromOpaque(info).takeUnretainedValue()
             MainActor.assumeIsolated { watcher.eventArrived() }
         }
-        stream = FSEventStreamCreate(nil, callback, &context, Array(folders) as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 1, FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents))
+        stream = FSEventStreamCreate(
+            nil, callback, &context, Array(folders) as CFArray,
+            FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 1,
+            FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents))
         if let stream {
             FSEventStreamSetDispatchQueue(stream, .main)
             FSEventStreamStart(stream)

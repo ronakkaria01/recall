@@ -1,12 +1,14 @@
 import Foundation
 import Testing
+
 @testable import RecallCore
 
 /// A store in its own temporary folder, so tests never touch real data or each other.
 func temporaryStore() throws -> Store { try Store(directory: temporaryFolder()) }
 
 func temporaryFolder() throws -> URL {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("recall-tests/\(UUID().uuidString)", isDirectory: true)
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(
+        "recall-tests/\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     return url
 }
@@ -45,7 +47,8 @@ final class MockExecutor: Executor, @unchecked Sendable {
     private var peak = 0
     let hold: Duration
 
-    init(_ outcomes: [Outcome] = [Outcome(status: .succeeded, exitCode: 0)], hold: Duration = .zero) {
+    init(_ outcomes: [Outcome] = [Outcome(status: .succeeded, exitCode: 0)], hold: Duration = .zero)
+    {
         self.outcomes = outcomes
         self.hold = hold
     }
@@ -53,7 +56,10 @@ final class MockExecutor: Executor, @unchecked Sendable {
     var runs: [String] { lock.withLock { started } }
     var mostAtOnce: Int { lock.withLock { peak } }
 
-    func run(_ job: Job, onStart: @escaping @Sendable (Int32) -> Void, onOutput: @escaping @Sendable (ExecutionOutput) -> Void) async -> Outcome {
+    func run(
+        _ job: Job, onStart: @escaping @Sendable (Int32) -> Void,
+        onOutput: @escaping @Sendable (ExecutionOutput) -> Void
+    ) async -> Outcome {
         let outcome = lock.withLock {
             started.append(job.task.id)
             active += 1
@@ -73,7 +79,10 @@ struct Harness {
     let executor: MockExecutor
     let engine: Engine
 
-    init(at start: Date = date("2026-03-02 09:00"), executor: MockExecutor = MockExecutor(), store: Store? = nil) throws {
+    init(
+        at start: Date = date("2026-03-02 09:00"), executor: MockExecutor = MockExecutor(),
+        store: Store? = nil
+    ) throws {
         let clock = TestClock(start)
         self.store = try store ?? temporaryStore()
         self.clock = clock
@@ -88,8 +97,15 @@ struct Harness {
     }
 
     @discardableResult
-    func add(_ title: String = "Task", _ action: Action = .command(CommandAction(steps: [["/usr/bin/true"]])), in seconds: TimeInterval = 60, schedule: Schedule? = nil, by actor: Actor = .user, _ edit: (inout RecallTask) -> Void = { _ in }) throws -> RecallTask {
-        var task = RecallTask(title: title, action: action, schedule: schedule ?? .once(clock.now.addingTimeInterval(seconds)))
+    func add(
+        _ title: String = "Task",
+        _ action: Action = .command(CommandAction(steps: [["/usr/bin/true"]])),
+        in seconds: TimeInterval = 60, schedule: Schedule? = nil, by actor: Actor = .user,
+        _ edit: (inout RecallTask) -> Void = { _ in }
+    ) throws -> RecallTask {
+        var task = RecallTask(
+            title: title, action: action,
+            schedule: schedule ?? .once(clock.now.addingTimeInterval(seconds)))
         edit(&task)
         return try store.create(task, by: actor, now: clock.now)
     }

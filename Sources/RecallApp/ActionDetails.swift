@@ -17,9 +17,15 @@ struct ActionDetails: View {
             case .openURL(let action): Field("Opens the address", action.url)
             case .file(let action):
                 Field(action.operation.label, action.path)
-                if let destination = action.destination { Field(action.operation.needsDestination ? "To" : "Destination (not used)", destination) }
+                if let destination = action.destination {
+                    Field(
+                        action.operation.needsDestination ? "To" : "Destination (not used)",
+                        destination)
+                }
             }
-            if !task.action.environment.isEmpty { EnvironmentList(taskID: task.id, variables: task.action.environment) }
+            if !task.action.environment.isEmpty {
+                EnvironmentList(taskID: task.id, variables: task.action.environment)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -29,35 +35,71 @@ struct ActionDetails: View {
             Field("Runs in a shell, \(action.shell) -c", command, role: .code)
         } else {
             ForEach(Array(action.steps.enumerated()), id: \.offset) { index, step in
-                Arguments(title: action.steps.count == 1 ? "Runs this program directly, without a shell" : "Step \(index + 1) of \(action.steps.count), runs directly without a shell", words: step)
+                Arguments(
+                    title: action.steps.count == 1
+                        ? "Runs this program directly, without a shell"
+                        : "Step \(index + 1) of \(action.steps.count), runs directly without a shell",
+                    words: step)
             }
-            if action.steps.count > 1 { Text("Steps run in order and stop at the first failure.").font(.callout).foregroundStyle(.secondary) }
+            if action.steps.count > 1 {
+                Text("Steps run in order and stop at the first failure.").font(.callout)
+                    .foregroundStyle(.secondary)
+            }
         }
-        Field("In folder", action.workingDirectory ?? "\(settings.defaultWorkingDirectory) (default)")
+        Field(
+            "In folder", action.workingDirectory ?? "\(settings.defaultWorkingDirectory) (default)")
     }
 
     @ViewBuilder private func script(_ action: ScriptAction) -> some View {
-        Field(action.interpreter == .executable ? "Runs the file itself" : "Runs with \(action.interpreter.rawValue)", action.path)
-        if !action.arguments.isEmpty { Arguments(title: "Arguments", words: action.arguments, startsWithProgram: false) }
-        Field("In folder", action.workingDirectory ?? "\((action.path as NSString).deletingLastPathComponent) (the script's folder)")
+        Field(
+            action.interpreter == .executable
+                ? "Runs the file itself" : "Runs with \(action.interpreter.rawValue)", action.path)
+        if !action.arguments.isEmpty {
+            Arguments(title: "Arguments", words: action.arguments, startsWithProgram: false)
+        }
+        Field(
+            "In folder",
+            action.workingDirectory
+                ?? "\((action.path as NSString).deletingLastPathComponent) (the script's folder)")
         HStack {
-            Text("Approval covers the path, not the contents. If the file changes later, the new version runs.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(
+                "Approval covers the path, not the contents. If the file changes later, the new version runs."
+            ).font(.callout).foregroundStyle(.secondary).fixedSize(
+                horizontal: false, vertical: true)
             Spacer()
-            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: action.path.expandingTilde)]) }.controlSize(.small)
+            Button("Show in Finder") {
+                NSWorkspace.shared.activateFileViewerSelecting([
+                    URL(fileURLWithPath: action.path.expandingTilde)
+                ])
+            }.controlSize(.small)
         }
     }
 
     @ViewBuilder private func ai(_ action: AIAction) -> some View {
         Field("Prompt for Claude", action.prompt, role: .prose)
         Field("In folder", action.workingDirectory)
-        ForEach(Array(action.additionalDirectories.enumerated()), id: \.offset) { Field("Also has access to", $1) }
+        ForEach(Array(action.additionalDirectories.enumerated()), id: \.offset) {
+            Field("Also has access to", $1)
+        }
         LabeledContent("Access", value: action.access.label)
-        if !action.allowedTools.isEmpty { Arguments(title: "Allowed tools, used without asking", words: action.allowedTools, startsWithProgram: false, noun: "Tool") }
+        if !action.allowedTools.isEmpty {
+            Arguments(
+                title: "Allowed tools, used without asking", words: action.allowedTools,
+                startsWithProgram: false, noun: "Tool")
+        }
         LabeledContent("Web search and pages", value: action.webAccess ? "Allowed" : "Not allowed")
         LabeledContent("Your Recall tasks", value: action.recallAccess ? "Can read" : "No access")
-        if let model = action.model { Field("Model", model) } else { LabeledContent("Model", value: "Claude Code's default") }
-        if let output = action.outputPath { Field("Saves the result to, replacing the file", output) }
-        Text("The prompt and any files Claude reads are sent to Anthropic. The result is kept on this Mac.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        if let model = action.model {
+            Field("Model", model)
+        } else {
+            LabeledContent("Model", value: "Claude Code's default")
+        }
+        if let output = action.outputPath {
+            Field("Saves the result to, replacing the file", output)
+        }
+        Text(
+            "The prompt and any files Claude reads are sent to Anthropic. The result is kept on this Mac."
+        ).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -74,7 +116,10 @@ private struct Field: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(label).font(.callout).foregroundStyle(.secondary)
-            Text(Visible.text(value, role)).font(role == .prose ? .body : .body.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(8).greyBox()
+            Text(Visible.text(value, role)).font(role == .prose ? .body : .body.monospaced())
+                .textSelection(.enabled).fixedSize(horizontal: false, vertical: true).frame(
+                    maxWidth: .infinity, alignment: .leading
+                ).padding(8).greyBox()
             if Visible.hasHidden(value, role) { HiddenWarning() }
         }
     }
@@ -92,8 +137,18 @@ private struct Arguments: View {
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 4) {
                 ForEach(Array(words.enumerated()), id: \.offset) { index, word in
                     GridRow {
-                        Text(startsWithProgram && index == 0 ? "Program" : "\(noun) \(startsWithProgram ? index : index + 1)").font(.caption).foregroundStyle(.secondary).gridColumnAlignment(.trailing)
-                        if word.isEmpty { Text("empty").italic().foregroundStyle(.secondary) } else { Text(Visible.text(word, .single)).font(.body.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
+                        Text(
+                            startsWithProgram && index == 0
+                                ? "Program" : "\(noun) \(startsWithProgram ? index : index + 1)"
+                        ).font(.caption).foregroundStyle(.secondary).gridColumnAlignment(.trailing)
+                        if word.isEmpty {
+                            Text("empty").italic().foregroundStyle(.secondary)
+                        } else {
+                            Text(Visible.text(word, .single)).font(.body.monospaced())
+                                .textSelection(.enabled).fixedSize(
+                                    horizontal: false, vertical: true
+                                ).frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     }
                 }
             }
@@ -104,7 +159,12 @@ private struct Arguments: View {
 }
 
 struct HiddenWarning: View {
-    var body: some View { Label("Contains hidden or unusual characters, marked in red.", systemImage: "eye.trianglebadge.exclamationmark").font(.callout).foregroundStyle(.red) }
+    var body: some View {
+        Label(
+            "Contains hidden or unusual characters, marked in red.",
+            systemImage: "eye.trianglebadge.exclamationmark"
+        ).font(.callout).foregroundStyle(.red)
+    }
 }
 
 private struct EnvironmentList: View {
@@ -121,7 +181,9 @@ private struct EnvironmentList: View {
                             SecretState(taskID: taskID, name: variable.name)
                         }
                     } else {
-                        Text(Visible.text("\(variable.name)=\(variable.value ?? "")", .single)).font(.body.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        Text(Visible.text("\(variable.name)=\(variable.value ?? "")", .single))
+                            .font(.body.monospaced()).textSelection(.enabled).fixedSize(
+                                horizontal: false, vertical: true)
                     }
                 }
             }
@@ -139,12 +201,17 @@ struct SecretState: View {
     var body: some View {
         Group {
             switch stored {
-            case true?: Label("Stored in the Keychain", systemImage: "key.fill").foregroundStyle(.secondary)
+            case true?:
+                Label("Stored in the Keychain", systemImage: "key.fill").foregroundStyle(.secondary)
             case false?: Label("No value stored", systemImage: "key.slash").foregroundStyle(.orange)
             case nil: Text(" ")
             }
         }
         .font(.callout)
-        .task(id: "\(name)\(model.revision)") { stored = await Task.detached { [taskID, name] in Secrets.exists(taskID: taskID, name: name) }.value }
+        .task(id: "\(name)\(model.revision)") {
+            stored = await Task.detached { [taskID, name] in
+                Secrets.exists(taskID: taskID, name: name)
+            }.value
+        }
     }
 }

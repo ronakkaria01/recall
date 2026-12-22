@@ -8,7 +8,10 @@ public protocol Notifier: Sendable {
 
 public protocol Executor: Sendable {
     /// Must return promptly, with status `.cancelled`, when the surrounding task is cancelled.
-    func run(_ job: Job, onStart: @escaping @Sendable (Int32) -> Void, onOutput: @escaping @Sendable (ExecutionOutput) -> Void) async -> Outcome
+    func run(
+        _ job: Job, onStart: @escaping @Sendable (Int32) -> Void,
+        onOutput: @escaping @Sendable (ExecutionOutput) -> Void
+    ) async -> Outcome
 }
 
 /// The scheduler. It keeps no essential state: everything is read from SQLite on each tick, so a restart loses nothing.
@@ -23,7 +26,10 @@ public actor Engine {
     /// Asks the host to tick again soon, for example because a slot became free.
     private var wake: @Sendable () -> Void = {}
 
-    public init(store: Store, notifier: Notifier, executor: Executor, clock: @escaping @Sendable () -> Date = { Date() }) {
+    public init(
+        store: Store, notifier: Notifier, executor: Executor,
+        clock: @escaping @Sendable () -> Date = { Date() }
+    ) {
         self.store = store
         self.notifier = notifier
         self.executor = executor
@@ -46,7 +52,8 @@ public actor Engine {
         let now = clock()
         try store.heartbeat(now: now)
         for id in try store.cancelRequests() { running[id]?.cancel() }
-        var notifications: [RecallNotification] = [], unapproved: [String] = []
+        var notifications: [RecallNotification] = []
+        var unapproved: [String] = []
         do {
             notifications += try store.checkFileTriggers(now: now)
             notifications += try store.enqueueDue(now: now)
@@ -56,7 +63,12 @@ public actor Engine {
             while !stopping, let job = try store.claimNext(now: now) {
                 if job.task.type == .reminder {
                     // Delivered before it is marked done: after a crash in between, recovery shows it again rather than losing it.
-                    if job.task.options.notify, job.settings.notificationsEnabled { await notifier.post(RecallNotification(kind: .reminder, taskID: job.task.id, executionID: job.execution.id, title: job.task.title, body: job.task.notes)) }
+                    if job.task.options.notify, job.settings.notificationsEnabled {
+                        await notifier.post(
+                            RecallNotification(
+                                kind: .reminder, taskID: job.task.id, executionID: job.execution.id,
+                                title: job.task.title, body: job.task.notes))
+                    }
                     notifications += await save(job.execution.id, Outcome(status: .succeeded))
                 } else {
                     launch(job)
@@ -81,8 +93,12 @@ public actor Engine {
         let id = job.execution.id
         running[id] = Task { [store, executor] in
             // Keeps the Mac from idling to sleep halfway through a run. Closing the lid still sleeps it.
-            let activity = ProcessInfo.processInfo.beginActivity(options: [.idleSystemSleepDisabled, .suddenTerminationDisabled], reason: "Running a scheduled task")
-            let outcome = await executor.run(job, onStart: { pid in try? store.recordProcess(id, pid: pid) }, onOutput: { output in try? store.saveOutput(id, output) })
+            let activity = ProcessInfo.processInfo.beginActivity(
+                options: [.idleSystemSleepDisabled, .suddenTerminationDisabled],
+                reason: "Running a scheduled task")
+            let outcome = await executor.run(
+                job, onStart: { pid in try? store.recordProcess(id, pid: pid) },
+                onOutput: { output in try? store.saveOutput(id, output) })
             ProcessInfo.processInfo.endActivity(activity)
             await self.finished(id, outcome)
         }
@@ -91,7 +107,12 @@ public actor Engine {
     private func finished(_ id: String, _ outcome: Outcome) async {
         var outcome = outcome
         // Ended by a logout or restart, not by the user, so it is reported and retried like any other interruption.
-        if stopping, outcome.status == .cancelled { outcome = Outcome(status: .interrupted, exitCode: outcome.exitCode, error: "Recall was stopped while this was running, for example by a restart.", output: outcome.output) }
+        if stopping, outcome.status == .cancelled {
+            outcome = Outcome(
+                status: .interrupted, exitCode: outcome.exitCode,
+                error: "Recall was stopped while this was running, for example by a restart.",
+                output: outcome.output)
+        }
         await post(await save(id, outcome))
         running[id] = nil
         wake()
@@ -102,9 +123,15 @@ public actor Engine {
         var delay = 1
         while true {
             do { return try store.finish(id, outcome, now: clock()) } catch {
-                log.error("Could not save the result of \(id, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                log.error(
+                    "Could not save the result of \(id, privacy: .public): \(error.localizedDescription, privacy: .public)"
+                )
                 // Not Task.sleep, which returns at once in a task that was cancelled.
-                await withCheckedContinuation { continuation in DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(delay)) { continuation.resume() } }
+                await withCheckedContinuation { continuation in
+                    DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(delay)) {
+                        continuation.resume()
+                    }
+                }
                 delay = min(delay * 2, 30)
             }
         }
@@ -121,7 +148,9 @@ public actor Engine {
     }
 
     private func post(_ notifications: [RecallNotification]) async {
-        guard !notifications.isEmpty, (try? store.settings().notificationsEnabled) != false else { return }
+        guard !notifications.isEmpty, (try? store.settings().notificationsEnabled) != false else {
+            return
+        }
         for notification in notifications { await notifier.post(notification) }
     }
 }

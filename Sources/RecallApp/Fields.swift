@@ -17,8 +17,17 @@ struct PathField: View {
     var body: some View {
         LabeledContent(title) {
             HStack {
-                TextField(title, text: $path, prompt: Text(prompt)).labelsHidden().font(.body.monospaced()).focused($focused).onSubmit(onCommit).onChange(of: focused) { if !focused { onCommit() } }
-                Button("Choose…") { if let url = choose() { path = url.path.abbreviatingHome; onCommit() } }
+                TextField(title, text: $path, prompt: Text(prompt)).labelsHidden().font(
+                    .body.monospaced()
+                ).focused($focused).onSubmit(onCommit).onChange(of: focused) {
+                    if !focused { onCommit() }
+                }
+                Button("Choose…") {
+                    if let url = choose() {
+                        path = url.path.abbreviatingHome
+                        onCommit()
+                    }
+                }
             }
         }
     }
@@ -38,7 +47,11 @@ struct IntervalField: View {
     enum Scale {
         case seconds, minutes
 
-        var units: [(name: String, size: Int)] { self == .seconds ? [("seconds", 1), ("minutes", 60), ("hours", 3600)] : [("minutes", 1), ("hours", 60), ("days", 1440), ("weeks", 10_080)] }
+        var units: [(name: String, size: Int)] {
+            self == .seconds
+                ? [("seconds", 1), ("minutes", 60), ("hours", 3600)]
+                : [("minutes", 1), ("hours", 60), ("days", 1440), ("weeks", 10_080)]
+        }
     }
 
     let title: String
@@ -50,14 +63,34 @@ struct IntervalField: View {
         self.title = title
         _value = value
         self.scale = scale
-        _unit = State(initialValue: scale.units.map(\.size).last { value.wrappedValue % $0 == 0 } ?? 1)
+        _unit = State(
+            initialValue: scale.units.map(\.size).last { value.wrappedValue % $0 == 0 } ?? 1)
     }
 
     var body: some View {
         LabeledContent(title) {
             HStack(spacing: 6) {
-                TextField(title, value: Binding { value / unit } set: { value = clamped($0) * unit }, format: .number).labelsHidden().multilineTextAlignment(.trailing).frame(width: 60)
-                Picker("Unit", selection: Binding { unit } set: { value = clamped(value / unit) * $0; unit = $0 }) { ForEach(scale.units, id: \.size) { Text(value / unit == 1 ? String($0.name.dropLast()) : $0.name).tag($0.size) } }.labelsHidden().fixedSize()
+                TextField(
+                    title,
+                    value: Binding {
+                        value / unit
+                    } set: {
+                        value = clamped($0) * unit
+                    }, format: .number
+                ).labelsHidden().multilineTextAlignment(.trailing).frame(width: 60)
+                Picker(
+                    "Unit",
+                    selection: Binding {
+                        unit
+                    } set: {
+                        value = clamped(value / unit) * $0
+                        unit = $0
+                    }
+                ) {
+                    ForEach(scale.units, id: \.size) {
+                        Text(value / unit == 1 ? String($0.name.dropLast()) : $0.name).tag($0.size)
+                    }
+                }.labelsHidden().fixedSize()
             }
         }
     }
@@ -75,8 +108,13 @@ struct MultilineField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-            TextEditor(text: $text).font(monospaced ? .body.monospaced() : .body).scrollContentBackground(.hidden).padding(5).frame(minHeight: height, maxHeight: height * 3).fixedSize(horizontal: false, vertical: true)
-                .background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: 6)).overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(.separator) }.accessibilityLabel(title)
+            TextEditor(text: $text).font(monospaced ? .body.monospaced() : .body)
+                .scrollContentBackground(.hidden).padding(5).frame(
+                    minHeight: height, maxHeight: height * 3
+                ).fixedSize(horizontal: false, vertical: true)
+                .background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: 6))
+                .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(.separator) }
+                .accessibilityLabel(title)
         }
     }
 }
@@ -96,16 +134,27 @@ struct WordList: View {
         ForEach($words) { $word in
             LabeledContent("\(noun) \((words.firstIndex { $0.id == word.id } ?? 0) + 1)") {
                 HStack {
-                    TextField(noun, text: $word.text, prompt: Text(prompt)).labelsHidden().font(.body.monospaced())
-                    Button("Remove \(noun.lowercased())", systemImage: "minus.circle") { words.removeAll { $0.id == word.id } }.labelStyle(.iconOnly).buttonStyle(.borderless).help("Remove \(noun.lowercased())")
+                    TextField(noun, text: $word.text, prompt: Text(prompt)).labelsHidden().font(
+                        .body.monospaced())
+                    Button("Remove \(noun.lowercased())", systemImage: "minus.circle") {
+                        words.removeAll { $0.id == word.id }
+                    }.labelStyle(.iconOnly).buttonStyle(.borderless).help(
+                        "Remove \(noun.lowercased())")
                 }
             }
         }
-        Button("Add \(noun.lowercased())", systemImage: "plus") { words.append(Word()) }.buttonStyle(.borderless)
+        Button("Add \(noun.lowercased())", systemImage: "plus") { words.append(Word()) }
+            .buttonStyle(.borderless)
     }
 }
 
 extension Binding where Value == String? {
     /// An empty field means "not set".
-    var orEmpty: Binding<String> { Binding<String> { wrappedValue ?? "" } set: { wrappedValue = $0.isEmpty ? nil : $0 } }
+    var orEmpty: Binding<String> {
+        Binding<String> {
+            wrappedValue ?? ""
+        } set: {
+            wrappedValue = $0.isEmpty ? nil : $0
+        }
+    }
 }

@@ -11,7 +11,10 @@ func fail(_ message: String) -> Never {
 
 switch arguments.first {
 case "--install":
-    do { try RunnerAgent.install(runner: URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0])) } catch { fail(error.localizedDescription) }
+    do {
+        try RunnerAgent.install(
+            runner: URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0]))
+    } catch { fail(error.localizedDescription) }
     exit(0)
 case "--uninstall":
     do { try RunnerAgent.uninstall() } catch { fail(error.localizedDescription) }
@@ -19,8 +22,14 @@ case "--uninstall":
 case "--set-secret":
     // Creating the item here makes this program the one the Keychain trusts to read it. The value arrives on stdin, so it never appears in the process list.
     let rest = Array(arguments.dropFirst())
-    guard rest.count == 2, let data = try? FileHandle.standardInput.readToEnd(), let value = String(data: data, encoding: .utf8), !value.isEmpty else { fail("Usage: RecallRunner --set-secret <task id> <name>, with the value on standard input.") }
-    do { try Secrets.write(taskID: rest[0], name: rest[1], value: value) } catch { fail(error.localizedDescription) }
+    guard rest.count == 2, let data = try? FileHandle.standardInput.readToEnd(),
+        let value = String(data: data, encoding: .utf8), !value.isEmpty
+    else {
+        fail("Usage: RecallRunner --set-secret <task id> <name>, with the value on standard input.")
+    }
+    do { try Secrets.write(taskID: rest[0], name: rest[1], value: value) } catch {
+        fail(error.localizedDescription)
+    }
     exit(0)
 default: break
 }
@@ -37,8 +46,15 @@ do { store = try Store.open() } catch {
 let managed = ProcessInfo.processInfo.environment["RECALL_AGENT"] != nil || Config.isOverridden
 
 // Two runners on one database would both try to recover each other's work, so only one may hold this lock.
-let lockFile = !managed ? -1 : open(store.directory.appendingPathComponent("runner.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
-guard !managed || (lockFile >= 0 && flock(lockFile, LOCK_EX | LOCK_NB) == 0) else { fail("Another Recall runner is already using this database.") }
+let lockFile =
+    !managed
+    ? -1
+    : open(
+        store.directory.appendingPathComponent("runner.lock").path, O_CREAT | O_RDWR | O_CLOEXEC,
+        0o600)
+guard !managed || (lockFile >= 0 && flock(lockFile, LOCK_EX | LOCK_NB) == 0) else {
+    fail("Another Recall runner is already using this database.")
+}
 
 let host = Host(store: store, managed: managed)
 NSApplication.shared.setActivationPolicy(.accessory)

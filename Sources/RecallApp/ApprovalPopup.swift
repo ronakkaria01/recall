@@ -14,12 +14,18 @@ final class ApprovalPopup: NSObject, NSWindowDelegate {
 
     /// A task is asked about once when it is added or changed, and once more if it comes due before it was approved.
     private var pending: [(key: String, task: RecallTask)] {
-        model.tasks.filter { $0.needsApproval && ($0.status == .active || model.waiting($0) != nil) }.map { ("\($0.id):\($0.approvalHash):\(model.waiting($0)?.id ?? "")", $0) }
+        model.tasks.filter {
+            $0.needsApproval && ($0.status == .active || model.waiting($0) != nil)
+        }.map { ("\($0.id):\($0.approvalHash):\(model.waiting($0)?.id ?? "")", $0) }
     }
 
     private var later: Set<String> {
         get { Set(UserDefaults.standard.stringArray(forKey: Self.laterKey) ?? []) }
-        set { if newValue != later { UserDefaults.standard.set(newValue.sorted(), forKey: Self.laterKey) } }
+        set {
+            if newValue != later {
+                UserDefaults.standard.set(newValue.sorted(), forKey: Self.laterKey)
+            }
+        }
     }
 
     /// Called whenever the tasks were read again.
@@ -33,16 +39,30 @@ final class ApprovalPopup: NSObject, NSWindowDelegate {
     }
 
     private func show(_ task: RecallTask) {
-        let view = ApprovalPopupView(task: task) { [weak self] in self?.decideLater() } showNewVersion: { [weak self] in self.flatMap { popup in popup.model.task(task.id).map(popup.show) } }.frame(width: Self.width).environment(model)
+        let view = ApprovalPopupView(task: task) { [weak self] in
+            self?.decideLater()
+        } showNewVersion: { [weak self] in
+            self.flatMap { popup in popup.model.task(task.id).map(popup.show) }
+        }.frame(width: Self.width).environment(model)
         // Measured without the scroll view, which would always claim the full height.
-        let height = min(NSHostingController(rootView: view).sizeThatFits(in: CGSize(width: Self.width, height: .greatestFiniteMagnitude)).height, Self.maxHeight)
+        let height = min(
+            NSHostingController(rootView: view).sizeThatFits(
+                in: CGSize(width: Self.width, height: .greatestFiniteMagnitude)
+            ).height, Self.maxHeight)
         let panel = panel ?? makePanel()
         // Scrolls when long. The buttons come last, so the whole command has been on screen before it can be approved.
         panel.contentViewController = NSHostingController(rootView: ScrollView { view })
         panel.setContentSize(CGSize(width: Self.width, height: height))
-        if !panel.isVisible, let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? .main {
+        if !panel.isVisible,
+            let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })
+                ?? .main
+        {
             // Where macOS puts its own alerts: centred, a little above the middle.
-            panel.setFrameOrigin(CGPoint(x: screen.visibleFrame.midX - panel.frame.width / 2, y: screen.visibleFrame.minY + (screen.visibleFrame.height - panel.frame.height) * 0.65))
+            panel.setFrameOrigin(
+                CGPoint(
+                    x: screen.visibleFrame.midX - panel.frame.width / 2,
+                    y: screen.visibleFrame.minY + (screen.visibleFrame.height - panel.frame.height)
+                        * 0.65))
         }
         self.panel = panel
         shownID = task.id
@@ -50,7 +70,9 @@ final class ApprovalPopup: NSObject, NSWindowDelegate {
     }
 
     private func makePanel() -> NSPanel {
-        let panel = NSPanel(contentRect: .zero, styleMask: [.titled, .closable, .nonactivatingPanel], backing: .buffered, defer: true)
+        let panel = NSPanel(
+            contentRect: .zero, styleMask: [.titled, .closable, .nonactivatingPanel],
+            backing: .buffered, defer: true)
         panel.title = "Recall needs your approval"
         panel.level = .floating
         panel.hidesOnDeactivate = false
@@ -89,11 +111,18 @@ private struct ApprovalPopupView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(Visible.text(task.title, .single)).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
-                if model.waiting(task) != nil { Text("This was due and is waiting for you.").foregroundStyle(.orange) }
-                if model.needsYouCount > 1 { Text("\(model.needsYouCount - 1) more waiting for you").font(.callout).foregroundStyle(.secondary) }
+                Text(Visible.text(task.title, .single)).font(.title3.weight(.semibold)).fixedSize(
+                    horizontal: false, vertical: true)
+                if model.waiting(task) != nil {
+                    Text("This was due and is waiting for you.").foregroundStyle(.orange)
+                }
+                if model.needsYouCount > 1 {
+                    Text("\(model.needsYouCount - 1) more waiting for you").font(.callout)
+                        .foregroundStyle(.secondary)
+                }
             }
-            ApprovalBanner(task: model.task(task.id) ?? task, later: later, showNewVersion: showNewVersion)
+            ApprovalBanner(
+                task: model.task(task.id) ?? task, later: later, showNewVersion: showNewVersion)
         }
         .padding(16)
     }
