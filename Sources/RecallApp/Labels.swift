@@ -139,7 +139,6 @@ extension Execution {
         case "snooze": "After a snooze"
         case "followUp": "Follow-up"
         case "manual": requestedBy == .claude ? "Run by Claude" : "Run by you"
-        case "retry": "Retry"
         default: Trigger(rawValue: trigger).map { "When \($0.label.prefix(1).lowercased())\($0.label.dropFirst())".replacingOccurrences(of: "When i ", with: "When I ") } ?? trigger
         }
     }

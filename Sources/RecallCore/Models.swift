@@ -502,7 +502,7 @@ public struct Execution: Codable, Identifiable, Equatable, Sendable {
     public var taskID: String
     public var taskTitle: String
     public var taskType: TaskType
-    /// schedule, snooze, followUp, manual, retry, or a Trigger name.
+    /// schedule, snooze, followUp, manual, or a Trigger name. A retry keeps the trigger of the first attempt.
     public var trigger: String
     public var requestedBy: Actor
     public var scheduledAt: Date
