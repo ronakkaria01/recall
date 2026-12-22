@@ -31,6 +31,13 @@ import Testing
         #expect(PlainText.reminder(from: "water the plants").title == "Water the plants" && PlainText.reminder(from: "water the plants").date == nil)
     }
 
+    @Test func timeLeftIsRoundedToTheNearestUnit() {
+        for (minutes, number) in [(119.0, "2"), (91, "2"), (89, "1"), (-119, "2"), (2.6, "3"), (23.9 * 60, "24"), (47.0 * 60, "2")] {
+            let text = now.addingTimeInterval(minutes * 60).relative(to: now)
+            #expect(text.filter(\.isNumber) == number, "\(minutes) minutes became \(text)")
+        }
+    }
+
     @Test func listsFinishesAndSnoozes() throws {
         #expect(try recall("list") == "Nothing scheduled.")
         _ = try recall("Call the bank in 10m")

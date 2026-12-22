@@ -45,6 +45,10 @@ extension Date {
         if abs(gap) < 60 { return gap > 0 ? "in under a minute" : "just now" }
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .full
-        return formatter.localizedString(for: self, relativeTo: now)
+        // Given two dates the formatter rounds down, so 1 hour 59 minutes would read "in 1 hour".
+        let (size, unit): (Double, Calendar.Component) = abs(gap) < 3600 ? (60, .minute) : abs(gap) < 86_400 ? (3600, .hour) : (86_400, .day)
+        var rounded = DateComponents()
+        rounded.setValue(Int((gap / size).rounded()), for: unit)
+        return formatter.localizedString(from: rounded)
     }
 }
