@@ -83,3 +83,7 @@ If the database ever cannot be opened, quit Recall, remove the background schedu
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): processes, database and scheduling rules
 - [docs/CLAUDE_CODE.md](docs/CLAUDE_CODE.md): MCP tools and scheduled Claude runs
 - [docs/SECURITY.md](docs/SECURITY.md): permissions, approvals, secrets and known limits
+
+## Licence
+
+[MIT](LICENSE)
