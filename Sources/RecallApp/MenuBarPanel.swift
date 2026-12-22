@@ -7,7 +7,7 @@ struct MenuBarLabel: View {
 
     var body: some View {
         // Approvals and questions count too: with notifications off, this number is the only sign of them.
-        let waiting = (model.status?.overdue ?? 0) + model.needsYouCount
+        let waiting = model.waitingCount
         let state = SchedulerState(model.status)
         HStack(spacing: 3) {
             Image(systemName: state == .running || model.status == nil ? "bell" : state.symbol)

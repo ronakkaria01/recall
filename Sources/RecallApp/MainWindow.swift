@@ -67,7 +67,7 @@ private struct Sidebar: View {
     var body: some View {
         @Bindable var model = model
         List(selection: $model.sidebar) {
-            Label("Activity", systemImage: "tray.full").badge((model.status?.overdue ?? 0) + model.needsYouCount).tag(SidebarItem.activity)
+            Label("Activity", systemImage: "tray.full").badge(model.waitingCount).tag(SidebarItem.activity)
             Section("Tasks") {
                 Label("All", systemImage: "checklist").tag(SidebarItem.all)
                 Label("Reminders", systemImage: TaskType.reminder.symbol).tag(SidebarItem.type(.reminder))

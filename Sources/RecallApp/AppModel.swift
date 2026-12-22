@@ -184,6 +184,9 @@ final class AppModel {
 
     var needsYouCount: Int { tasks.filter { section(of: $0) == .needsYou }.count }
 
+    /// The number on the icon and in the sidebar. A task that is overdue and also needs an answer counts once.
+    var waitingCount: Int { tasks.filter { $0.isOverdue(at: now) || section(of: $0) == .needsYou }.count }
+
     func recurrence(_ task: RecallTask) -> String? {
         if task.schedule.trigger == .afterTask, let parent = self.task(task.schedule.afterTaskID) { return "After \"\(parent.title)\" succeeds" }
         return task.schedule.isRecurring ? task.schedule.summary : nil
