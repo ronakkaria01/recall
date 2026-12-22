@@ -102,7 +102,7 @@ struct AppCommands: Commands {
             if let task = model.task(model.selection), model.sheet == nil, model.sidebar != .history { TaskActions(model: model, task: task, shortcuts: true) } else { Text("No task selected") }
         }
         CommandMenu("Scheduler") {
-            Button(model.settings.schedulerPaused ? "Resume scheduler" : "Pause scheduler") { model.setSchedulerPaused(!model.settings.schedulerPaused) }.keyboardShortcut("p", modifiers: [.command, .option])
+            PauseSchedulerButton(model: model).labelStyle(.titleOnly).keyboardShortcut("p", modifiers: [.command, .option])
         }
         SidebarCommands()
         // There is no help book, so no menu item that would only say so.

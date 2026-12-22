@@ -71,9 +71,7 @@ struct ApprovalBanner: View {
                 }
             }
         }
-        .padding(14)
-        .background(.orange.opacity(0.08), in: .rect(cornerRadius: 10))
-        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.orange.opacity(0.35)) }
+        .questionBox()
         .task(id: due?.id) {
             guard later != nil else { return }
             ready = false
@@ -109,8 +107,6 @@ struct ConfirmBanner: View {
             Button("Skip") { model.skip(execution) }
             Button("Run") { model.perform { [execution] in try $0.confirm(execution.id) } }.buttonStyle(.borderedProminent)
         }
-        .padding(14)
-        .background(.orange.opacity(0.08), in: .rect(cornerRadius: 10))
-        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.orange.opacity(0.35)) }
+        .questionBox()
     }
 }

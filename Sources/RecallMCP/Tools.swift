@@ -57,10 +57,7 @@ enum Dates {
     static let help = "ISO 8601 such as 2026-03-01T09:00:00 (this Mac's time zone unless an offset is given), or relative such as +45m, +2h, +3d, +1w."
 
     static func parse(_ text: String, now: Date = Date()) throws -> Date {
-        if let match = text.wholeMatch(of: /\+(\d{1,5})([mhdw])/), let amount = Int(match.1) {
-            let component: Calendar.Component = switch match.2 { case "m": .minute; case "h": .hour; case "d": .day; default: .weekOfYear }
-            if let date = Calendar.current.date(byAdding: component, value: amount, to: now) { return date }
-        }
+        if let match = text.wholeMatch(of: /\+(\d{1,5})([mhdw])/), let amount = Int(match.1), let date = now.adding(amount, match.2) { return date }
         let withOffset = ISO8601DateFormatter()
         for options in [ISO8601DateFormatter.Options.withInternetDateTime, [.withInternetDateTime, .withFractionalSeconds]] {
             withOffset.formatOptions = options

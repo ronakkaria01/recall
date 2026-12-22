@@ -155,6 +155,12 @@ struct RowColour: ViewModifier {
 
 extension View {
     func rowColour(_ colour: Color) -> some View { modifier(RowColour(colour: colour)) }
+
+    /// Behind values and output that are shown exactly as they are.
+    func greyBox() -> some View { background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 6)) }
+
+    /// Around a question that waits for the user.
+    func questionBox() -> some View { padding(14).background(.orange.opacity(0.08), in: .rect(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.orange.opacity(0.35)) } }
 }
 
 /// "45 seconds", "10 minutes", "1 hour, 30 minutes".

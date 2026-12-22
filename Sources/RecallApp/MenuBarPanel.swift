@@ -55,6 +55,15 @@ enum SchedulerState {
     }
 }
 
+struct PauseSchedulerButton: View {
+    let model: AppModel
+
+    var body: some View {
+        let paused = model.settings.schedulerPaused, title = paused ? "Resume scheduler" : "Pause scheduler"
+        Button(title, systemImage: paused ? "play.fill" : "pause.fill") { model.setSchedulerPaused(!paused) }.help(title)
+    }
+}
+
 /// Shown wherever the user would otherwise wait for a banner that never comes.
 struct NotificationsOffNotice: View {
     static func openSettings() { if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(RunnerAgent.label)") { NSWorkspace.shared.open(url) } }
@@ -109,8 +118,7 @@ struct MenuBarPanel: View {
                 if state != .running, model.status != nil { Label("Scheduler \(state.label.lowercased())", systemImage: state.symbol).font(.caption).foregroundStyle(state.colour) }
             }
             Spacer()
-            Button(model.settings.schedulerPaused ? "Resume scheduler" : "Pause scheduler", systemImage: model.settings.schedulerPaused ? "play.fill" : "pause.fill") { model.setSchedulerPaused(!model.settings.schedulerPaused) }
-                .labelStyle(.iconOnly).buttonStyle(.borderless).help(model.settings.schedulerPaused ? "Resume scheduler" : "Pause scheduler")
+            PauseSchedulerButton(model: model).labelStyle(.iconOnly).buttonStyle(.borderless)
         }
     }
 

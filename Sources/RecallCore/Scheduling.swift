@@ -48,13 +48,18 @@ extension Store {
         return db.changesCount == 1 ? execution : nil
     }
 
+    /// A task never overlaps itself.
+    private static func hasUnfinishedRun(_ db: Database, _ taskID: String) throws -> Bool {
+        try Bool.fetchOne(db, sql: "SELECT EXISTS (SELECT 1 FROM executions WHERE taskID = ? AND status IN ('queued', 'running'))", arguments: [taskID]) == true
+    }
+
     /// Queues one run, or records why it did not happen.
     private static func enqueue(_ db: Database, _ task: inout RecallTask, trigger: String, by actor: Actor = .user, scheduledAt: Date, conditionHolds: Bool, late: Bool, now: Date) throws -> RecallNotification? {
         var status = ExecutionStatus.queued, error: String?
         if !conditionHolds {
             status = .skipped
             error = "The file condition was not met."
-        } else if try Bool.fetchOne(db, sql: "SELECT EXISTS (SELECT 1 FROM executions WHERE taskID = ? AND status IN ('queued', 'running'))", arguments: [task.id]) == true {
+        } else if try hasUnfinishedRun(db, task.id) {
             status = .skipped
             error = "The previous run had not finished."
         } else if late, trigger != "followUp" {
@@ -324,7 +329,7 @@ extension Store {
         try write { db in
             let task = try Self.find(db, id)
             guard !task.needsApproval else { throw RecallError.needsApproval(task.title) }
-            guard try Bool.fetchOne(db, sql: "SELECT EXISTS (SELECT 1 FROM executions WHERE taskID = ? AND status IN ('queued', 'running'))", arguments: [id]) == false else { throw RecallError.conflict("'\(task.title)' is already running or queued.") }
+            guard try !Self.hasUnfinishedRun(db, id) else { throw RecallError.conflict("'\(task.title)' is already running or queued.") }
             // Claude's request is only a request when the user wants to be asked, or has paused or finished this work.
             let ask = try actor == .claude && task.type != .reminder && (task.options.confirmEachRun || task.status != .active || Self.settings(db).schedulerPaused)
             guard let execution = try Self.insert(db, task, trigger: "manual", by: actor, scheduledAt: now, runAfter: now, status: ask ? .awaitingConfirmation : .queued, now: now) else { throw RecallError.conflict("'\(task.title)' is already queued.") }

@@ -188,7 +188,7 @@ struct OutputView: View {
     private func stream(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title).font(.callout).foregroundStyle(.secondary)
-            LogText(text: text).frame(minHeight: 60, idealHeight: 160, maxHeight: fills ? .infinity : 160).background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 6))
+            LogText(text: text).frame(minHeight: 60, idealHeight: 160, maxHeight: fills ? .infinity : 160).greyBox()
         }
     }
 }

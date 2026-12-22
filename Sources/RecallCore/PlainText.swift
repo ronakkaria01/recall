@@ -8,8 +8,7 @@ public enum PlainText {
         // The system's detector does not know "in 10 minutes" and reads "in 3 days" as noon, so these come first.
         let relative = text.firstMatch(of: /\b(in|for)\s+(\d{1,4})\s*(minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w)\b/.ignoresCase()).map { ($0.range, $0.2, $0.3) } ?? (allowsBareDuration ? text.firstMatch(of: /(?:^|\s)(\d{1,4})\s*(minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w)$/.ignoresCase()).map { ($0.range, $0.1, $0.2) } : nil)
         if let (range, amount, unit) = relative, let amount = Int(amount) {
-            let component: Calendar.Component = switch unit.lowercased().first { case "m": .minute; case "h": .hour; case "d": .day; default: .weekOfYear }
-            date = Calendar.current.date(byAdding: component, value: amount, to: now)
+            date = now.adding(amount, unit)
             title.removeSubrange(range)
         } else if let match = (try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue))?.matches(in: text, range: NSRange(text.startIndex..., in: text)).last, let found = match.date, let range = Range(match.range, in: text) {
             // The last date is the one that says when: "Prepare Monday meeting notes tomorrow at 9". A time that has already passed today means the next one.
@@ -24,6 +23,12 @@ public enum PlainText {
 }
 
 extension Date {
+    /// Goes by the first letter of the unit: minutes, hours, days or weeks. Days and weeks keep the time of day.
+    public func adding(_ amount: Int, _ unit: Substring) -> Date? {
+        let component: Calendar.Component = switch unit.lowercased().first { case "m": .minute; case "h": .hour; case "d": .day; default: .weekOfYear }
+        return Calendar.current.date(byAdding: component, value: amount, to: self)
+    }
+
     /// "14:00, in 20 minutes", "Tomorrow at 09:00", "Friday at 09:00", "3 Feb at 09:00".
     public func friendly(now: Date) -> String {
         let calendar = Calendar.current

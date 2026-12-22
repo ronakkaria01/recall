@@ -74,7 +74,7 @@ private struct Field: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(label).font(.callout).foregroundStyle(.secondary)
-            Text(Visible.text(value, role)).font(role == .prose ? .body : .body.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(8).background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 6))
+            Text(Visible.text(value, role)).font(role == .prose ? .body : .body.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(8).greyBox()
             if Visible.hasHidden(value, role) { HiddenWarning() }
         }
     }
@@ -97,7 +97,7 @@ private struct Arguments: View {
                     }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading).padding(8).background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 6))
+            .frame(maxWidth: .infinity, alignment: .leading).padding(8).greyBox()
             if words.contains(where: { Visible.hasHidden($0, .single) }) { HiddenWarning() }
         }
     }
@@ -125,7 +125,7 @@ private struct EnvironmentList: View {
                     }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading).padding(8).background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 6))
+            .frame(maxWidth: .infinity, alignment: .leading).padding(8).greyBox()
         }
     }
 }

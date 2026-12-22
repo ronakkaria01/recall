@@ -54,10 +54,7 @@ struct MainWindow: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem { Button("New task", systemImage: "plus") { model.newTask() }.help("New task (⇧⌘N)") }
-        ToolbarItem {
-            let paused = model.settings.schedulerPaused
-            Button(paused ? "Resume scheduler" : "Pause scheduler", systemImage: paused ? "play.fill" : "pause.fill") { model.setSchedulerPaused(!paused) }.help(paused ? "Resume scheduler" : "Pause scheduler")
-        }
+        ToolbarItem { PauseSchedulerButton(model: model) }
     }
 }
 
