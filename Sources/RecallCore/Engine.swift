@@ -46,11 +46,13 @@ public actor Engine {
         let now = clock()
         try store.heartbeat(now: now)
         for id in try store.cancelRequests() { running[id]?.cancel() }
-        var notifications: [RecallNotification] = []
+        var notifications: [RecallNotification] = [], unapproved: [String] = []
         do {
             notifications += try store.checkFileTriggers(now: now)
             notifications += try store.enqueueDue(now: now)
-            notifications += try store.pendingQuestions(now: now)
+            let questions = try store.pendingQuestions(now: now)
+            notifications += questions.notifications
+            unapproved = questions.unapproved
             while !stopping, let job = try store.claimNext(now: now) {
                 if job.task.type == .reminder {
                     // Delivered before it is marked done: after a crash in between, recovery shows it again rather than losing it.
@@ -66,7 +68,7 @@ public actor Engine {
             throw error
         }
         await post(notifications)
-        await notifier.withdraw(except: try store.openQuestions())
+        await notifier.withdraw(except: try store.openQuestions(unapproved: unapproved))
         if now.timeIntervalSince(lastPrune) > 21_600 {
             lastPrune = now
             try store.prune(now: now)

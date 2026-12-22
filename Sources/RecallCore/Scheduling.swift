@@ -174,13 +174,16 @@ extension Store {
         return "\(info.st_ino).\(info.st_size).\(info.st_mtimespec.tv_sec).\(info.st_mtimespec.tv_nsec)"
     }
 
-    /// Tells the user, once each, about actions waiting for approval and runs waiting for an answer.
-    func pendingQuestions(now: Date) throws -> [RecallNotification] {
-        func approvals(_ db: Database) throws -> [RecallTask] {
-            try Self.load(db, where: "t.type <> 'reminder' AND t.status <> 'completed'").filter(\.needsApproval).filter { try String.fetchOne(db, sql: "SELECT approvalNotifiedHash FROM tasks WHERE id = ?", arguments: [$0.id]) != $0.approvalHash }
-        }
+    /// Tells the user, once each, about actions waiting for approval and runs waiting for an answer. Also returns every task that still needs approval, for `openQuestions`, because finding them means loading and hashing each one.
+    func pendingQuestions(now: Date) throws -> (notifications: [RecallNotification], unapproved: [String]) {
+        func unapproved(_ db: Database) throws -> [RecallTask] { try Self.load(db, where: "t.type <> 'reminder' AND t.status <> 'completed'").filter(\.needsApproval) }
+        func notAsked(_ db: Database, _ task: RecallTask) throws -> Bool { try String.fetchOne(db, sql: "SELECT approvalNotifiedHash FROM tasks WHERE id = ?", arguments: [task.id]) != task.approvalHash }
         func runs(_ db: Database) throws -> [Execution] { try Execution.fetchAll(db, sql: "SELECT * FROM executions WHERE status = 'awaitingConfirmation' AND NOT asked") }
-        guard try pool.read({ try !approvals($0).isEmpty || !runs($0).isEmpty }) else { return [] }
+        let (waiting, anythingNew) = try pool.read { db in
+            let tasks = try unapproved(db)
+            return (tasks.map(\.id), try tasks.contains { try notAsked(db, $0) } || !runs(db).isEmpty)
+        }
+        guard anythingNew else { return ([], waiting) }
         return try pool.write { db in
             var notifications: [RecallNotification] = []
             for execution in try runs(db) {
@@ -195,11 +198,13 @@ extension Store {
                 let late = now.timeIntervalSince(execution.scheduledAt) > 60 ? "Was due \(execution.scheduledAt.formatted(date: .abbreviated, time: .shortened)). " : ""
                 notifications.append(RecallNotification(kind: .confirm, taskID: task.id, executionID: execution.id, title: "Run \"\(task.title)\"?", body: "\(late)\(task.action.summary.prefix(160))"))
             }
-            for task in try approvals(db) {
+            // Read again inside the transaction, so a task added since the check above is not left out.
+            let tasks = try unapproved(db)
+            for task in tasks where try notAsked(db, task) {
                 try db.execute(sql: "UPDATE tasks SET approvalNotifiedHash = ? WHERE id = ?", arguments: [task.approvalHash, task.id])
                 notifications.append(Self.approvalRequest(task))
             }
-            return notifications
+            return (notifications, tasks.map(\.id))
         }
     }
 
@@ -365,12 +370,11 @@ extension Store {
     func cancelRequests() throws -> [String] { try pool.read { try String.fetchAll($0, sql: "SELECT id FROM executions WHERE status = 'running' AND cancelRequested") } }
 
     /// Identifiers of the notifications that still ask something of the user. The rest can be withdrawn.
-    func openQuestions() throws -> Set<String> {
+    func openQuestions(unapproved: [String]) throws -> Set<String> {
         try pool.read { db in
             let reminders = try String.fetchAll(db, sql: "SELECT id FROM tasks WHERE status = 'active' AND awaitingSince IS NOT NULL AND snoozedUntil IS NULL").map { RecallNotification.id(.reminder, $0) }
             let runs = try String.fetchAll(db, sql: "SELECT taskID FROM executions WHERE status = 'awaitingConfirmation'").map { RecallNotification.id(.confirm, $0) }
-            let approvals = try Self.load(db, where: "t.type <> 'reminder' AND t.status <> 'completed'").filter(\.needsApproval).map { RecallNotification.id(.approval, $0.id) }
-            return Set(reminders + runs + approvals)
+            return Set(reminders + runs + unapproved.map { RecallNotification.id(.approval, $0) })
         }
     }
 
