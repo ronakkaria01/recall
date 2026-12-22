@@ -4,9 +4,21 @@ A local reminder, scheduling and automation app for macOS. Reminders, shell comm
 
 There is no account, server or telemetry. Only Claude tasks need the internet.
 
+Website: https://ronakkaria01.github.io/recall/
+
 ## Install
 
-You need macOS 14 or later and either Xcode or the Command Line Tools (`xcode-select --install`).
+You need macOS 14 or later.
+
+```sh
+curl -fsSL https://ronakkaria01.github.io/recall/install.sh | bash
+```
+
+This downloads the latest release, copies it to `/Applications` and opens it. Run it again to update. You can also [download the .dmg](https://github.com/ronakkaria01/recall/releases/latest/download/Recall.dmg), but the app is not signed with an Apple developer certificate, so macOS blocks it until you choose Open Anyway in System Settings > Privacy & Security.
+
+### Build it yourself
+
+You need either Xcode or the Command Line Tools (`xcode-select --install`).
 
 ```sh
 ./scripts/install.sh --with-claude
@@ -59,7 +71,10 @@ Or use the menu bar icon and the main window. Quick capture understands plain se
 ./scripts/test.sh                 # all tests
 ./scripts/test.sh --filter MCP    # some tests
 ./scripts/build-app.sh            # build/Recall.app
+./scripts/release.sh              # build/Recall.dmg, for Apple Silicon and Intel
 ```
+
+The website is `docs/index.html`, published with GitHub Pages. `docs/install.sh` is the installer that both the website and `scripts/install.sh` use.
 
 Open `Package.swift` in Xcode to work on it there. Set `RECALL_HOME=/some/folder` to run any part against a separate database.
 
