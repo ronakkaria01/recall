@@ -51,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
             Visible.selfCheck()
         #endif
+        quitIfOnReadOnlyVolume()
         let event = NSAppleEventManager.shared().currentAppleEvent
         let atLogin =
             event?.eventID == AEEventID(kAEOpenApplication)
@@ -107,6 +108,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             log.error("Could not open at login: \(error.localizedDescription, privacy: .public)")
         }
         log.notice("Opens at login: \(SMAppService.mainApp.status == .enabled)")
+    }
+
+    /// Opened from a disk image, or from the read-only copy macOS makes of a download. The background runner would be started from a place that goes away, and reminders would stop without a word.
+    private func quitIfOnReadOnlyVolume() {
+        let values = try? Bundle.main.bundleURL.resourceValues(forKeys: [.volumeIsReadOnlyKey])
+        guard values?.volumeIsReadOnly == true else { return }
+        let alert = NSAlert()
+        alert.messageText = "Move Recall to Applications first"
+        alert.informativeText =
+            "Drag Recall into your Applications folder, then open it from there. If it ran from here, your reminders would stop working later."
+        alert.addButton(withTitle: "Quit")
+        NSApp.activate()
+        alert.runModal()
+        exit(0)
     }
 
     private func installRunner() {
