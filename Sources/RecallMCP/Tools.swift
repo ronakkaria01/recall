@@ -337,8 +337,7 @@ enum Tools {
             required: ["title", "schedule"],
             [
                 "title": Schema.string("Short and specific."),
-                "notes": Schema.string(
-                    "Details shown with the task. Include enough context to be useful later."),
+                "notes": Schema.string(ClaudeCodeProvider.notesGuide),
                 "category": Schema.string(), "tags": Schema.array(Schema.string()),
                 "action": action, "schedule": schedule, "options": options, "condition": condition,
             ]
@@ -357,7 +356,8 @@ enum Tools {
             "Change parts of a task. Send only the fields to change; a given action or schedule replaces the old one completely. Changing what an approved task runs means the user must approve it again.",
             required: ["id"],
             [
-                "id": id, "title": Schema.string(), "notes": Schema.string(),
+                "id": id, "title": Schema.string(),
+                "notes": Schema.string(ClaudeCodeProvider.notesGuide),
                 "category": Schema.string("Empty string removes it."),
                 "tags": Schema.array(Schema.string()), "action": action, "schedule": schedule,
                 "options": options, "condition": condition,

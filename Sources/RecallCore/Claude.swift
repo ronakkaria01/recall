@@ -38,6 +38,10 @@ public struct ClaudeCodeProvider: AIProvider {
         }
     }
 
+    /// How Claude should write a task's notes, in every place it writes them. They are the text of the notification, which has room for a line or two.
+    public static let notesGuide =
+        "One short, plain sentence, or leave it out if the title says it all. It is shown in the notification. No technical details, and do not repeat the title or the time."
+
     /// The arguments that add Recall to Claude Code. The app also shows them for copying.
     public static var registration: [String] {
         ["mcp", "add", "--scope", "user", "recall", "--", bundledMCPServer.path]
@@ -138,7 +142,7 @@ public struct ClaudeCodeProvider: AIProvider {
         task: RecallTask, missing: String?
     ) {
         let schema = """
-            {"type":"object","additionalProperties":false,"required":["title","schedule","action"],"properties":{"title":{"type":"string"},"notes":{"type":"string"},"category":{"type":"string"},"followUpMinutes":{"type":"integer"},"missing":{"type":"string","description":"One short sentence for the user naming the part of the request this task will not do. Leave out when it does everything."},\
+            {"type":"object","additionalProperties":false,"required":["title","schedule","action"],"properties":{"title":{"type":"string"},"notes":{"type":"string","description":"\(Self.notesGuide)"},"category":{"type":"string"},"followUpMinutes":{"type":"integer"},"missing":{"type":"string","description":"One short sentence for the user naming the part of the request this task will not do. Leave out when it does everything."},\
             "schedule":{"type":"object","required":["kind"],"properties":{"kind":{"enum":["once","every","cron","trigger"]},"startAt":{"type":"string","description":"ISO 8601 with offset"},"every":{"type":"integer"},"unit":{"enum":["minute","hour","day","week","month","year"]},"weekdays":{"type":"array","items":{"type":"integer"},"description":"1 = Sunday"},"cron":{"type":"string"},"trigger":{"enum":["login","wake","fileAppears","fileChanges"]},"path":{"type":"string"}}},\
             "action":{"type":"object","required":["type"],"properties":{"type":{"enum":["reminder","command","script","ai","openApp","openURL"]},"shellCommand":{"type":"string"},"path":{"type":"string"},"prompt":{"type":"string"},"workingDirectory":{"type":"string"},"app":{"type":"string"},"url":{"type":"string"}}}}}
             """
